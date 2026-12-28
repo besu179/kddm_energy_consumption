@@ -13,6 +13,9 @@ This project analyzes hourly electricity use from the **Building Data Genome Pro
 
 ```text
 kddm_energy_consumption/
+├── models/
+│   ├── best_energy_model.joblib  # Saved HistGradientBoosting pipeline
+│   └── model_info.json           # Feature list, settings & test metrics
 ├── notebooks/
 │   ├── 01eda.ipynb               # Load raw CSVs into DuckDB, explore & spot data issues
 │   ├── 02warehouse.ipynb         # Clean data, build & validate the dw star schema
@@ -70,3 +73,20 @@ kddm_energy_consumption/
   - Education: **20.02%** (vs. 25.10%)
   - Office: **41.88%** (vs. 65.02%)
   - Entertainment/public assembly: **45.14%** (vs. 59.39%)
+
+## Using the Saved Model
+
+The selected **HistGradientBoosting** pipeline is exported to `models/best_energy_model.joblib` (with feature metadata in `models/model_info.json`):
+
+```python
+import joblib, numpy as np, pandas as pd
+
+model = joblib.load("models/best_energy_model.joblib")
+row = pd.DataFrame([{
+    "log_lag_24": np.log1p(120.0), "log_lag_168": np.log1p(115.0),
+    "log_avg_week": np.log1p(110.0), "log_sqm": np.log(5000.0),
+    "temp": 24.0, "dew": 15.0, "wind": 3.2, "is_weekend": 0,
+    "building_use": "Office", "hour": 14, "day_of_week": 2, "month": 7,
+}])
+predicted_kwh = float(np.clip(np.expm1(model.predict(row)[0]), 0, None))
+```
