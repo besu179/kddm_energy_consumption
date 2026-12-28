@@ -13,6 +13,9 @@ This project analyzes hourly electricity use from the **Building Data Genome Pro
 
 ```text
 kddm_energy_consumption/
+├── app/
+│   ├── main.py                   # FastAPI backend serving predictions & metadata
+│   └── static/                   # Stakeholder web interface (HTML/CSS/JS)
 ├── models/
 │   ├── best_energy_model.joblib  # Saved HistGradientBoosting pipeline
 │   └── model_info.json           # Feature list, settings & test metrics
@@ -76,7 +79,17 @@ kddm_energy_consumption/
 
 ## Using the Saved Model
 
-The selected **HistGradientBoosting** pipeline is exported to `models/best_energy_model.joblib` (with feature metadata in `models/model_info.json`):
+The selected **HistGradientBoosting** pipeline is exported to `models/best_energy_model.joblib` (with feature metadata in `models/model_info.json`).
+
+### Option 1: Launch the Stakeholder Web App (FastAPI)
+
+```bash
+uv run uvicorn app.main:app --reload
+```
+
+Then open **http://127.0.0.1:8000** in your browser (API docs at **http://127.0.0.1:8000/docs**).
+
+### Option 2: Load Directly in Python
 
 ```python
 import joblib, numpy as np, pandas as pd
