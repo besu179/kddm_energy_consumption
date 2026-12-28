@@ -1,72 +1,72 @@
-# Building Energy Consumption Analysis
+# Building Energy Consumption Analysis and Prediction
 
-Help building managers save energy and cut costs by understanding electricity usage patterns and predicting future needs.
+**Group Members:** Aman Awlachew, Besufikad Yalew, Fares Abinet, Marian Jemal, Yeab Chanyalew, Yomlata Assefa
 
-## What This Project Does
+This project analyzes hourly electricity use from the **Building Data Genome Project 2 (BDG2)** dataset (January 2016 – December 2017) using **DuckDB**, **pandas**, **matplotlib**, and **scikit-learn**.
 
-This project analyzes electricity usage across different buildings from January 2016 to December 2017. It answers 2 key questions:
+## Project Goals
 
-1. **What affects energy use?** (weather, time, building size, building type)
-2. **How much energy will a building use in the future?** (Random Forest predictions)
-
-## Who Uses This
-
-- **Building managers:** main factors behind energy use and recommendations.
-- **Energy planners:** predictions of electricity use 24 hours ahead.
+1. **What affects electricity use?** (weather, time, building size, and building type)
+2. **How much electricity will a building use 24 hours ahead?** (Baseline, Ridge Regression, Random Forest, and Histogram Gradient Boosting)
 
 ## Project Structure
 
-```
-energy_consumption/
-├── data/
-│   ├── raw/              # Original CSV files (don't modify these)
-│   │   ├── metadata.csv           # 1,636 buildings with details
-│   │   ├── weather.csv            # 331,166 hourly weather readings
-│   │   ├── electricity.csv        # 17,544 hourly readings (original)
-│   │   └── electricity_cleaned.csv # Same, with outliers removed
-│   └── warehouse/        # DuckDB database (created by notebook)
-└── notebooks/
-    └── energy_consumption.ipynb  # Main analysis (run this)
+```text
+kddm_energy_consumption/
+├── notebooks/
+│   ├── 01eda.ipynb               # Load raw CSVs into DuckDB, explore & spot data issues
+│   ├── 02warehouse.ipynb         # Clean data, build & validate the dw star schema
+│   ├── 03relationships.ipynb     # Analyze temperature, time, size & building-type patterns
+│   ├── 04models.ipynb            # 24h-ahead forecasting models, CV, test eval & summary
+│   └── energy_consumption.ipynb  # Original combined blueprint (reference)
+├── src/
+│   └── energy_consumption/
+│       └── __init__.py
+├── pyproject.toml
+├── uv.lock
+└── README.md
 ```
 
-## Quick Start
+*(Note: `data/raw/` CSV files and `data/warehouse/energy.duckdb` are ignored by `.gitignore` because of file size. Place the 4 BDG2 CSVs — `metadata.csv`, `weather.csv`, `electricity.csv`, and `electricity_cleaned.csv` — inside `data/raw/` to re-run from scratch.)*
+
+## How to Run
 
 1. **Install dependencies:**
    ```bash
    uv sync
    ```
-
-2. **Launch Jupyter Lab:**
+2. **Start Jupyter Lab:**
    ```bash
    uv run jupyter lab
    ```
+3. **Run the notebooks in order:**
+   1. `notebooks/01eda.ipynb`
+   2. `notebooks/02warehouse.ipynb`
+   3. `notebooks/03relationships.ipynb`
+   4. `notebooks/04models.ipynb`
 
-3. **Open the notebook:** `notebooks/energy_consumption.ipynb`
+## Key Rules & Setup
 
-4. **Run all cells** to build the data warehouse, cluster buildings, find anomalies, and predict future energy use
+- **Scope:** Electricity only, 6 building types (`Education`, `Office`, `Entertainment/public assembly`, `Public services`, `Lodging/residential`, `Healthcare`)
+- **Sample:** Up to 50 random buildings per type (`SEED = 42`) → **276 buildings** (26 Healthcare)
+- **Data cleaning:** `electricity_cleaned.csv` (zeros treated as missing), buildings with >50% missing in training dropped, weather gaps ≤ 3 hours interpolated, `Eagle` timestamps converted from UTC to `US/Eastern`
+- **Time split:** Train Jan 2016 – Jun 2017 (400,000-row sample for modeling) | Test Jul 2017 – Dec 2017
+- **No future leakage:** Past usage features (`lag_24`, `lag_168`, `avg_week`) are at least 24 hours old; recorded weather stands in for weather forecasts
 
-## What You'll Need
+## Final Test-Set Results (July – December 2017)
 
-- Python 3.13+
-- The notebook automatically installs: `pandas`, `numpy`, `matplotlib`, `seaborn`, `duckdb`, `scikit-learn`
+| Model | MAE (kWh) | RMSE (kWh) | R² | CV(RMSE) % | Median Bldg CV(RMSE) % | Fit Time (s) |
+|---|---:|---:|---:|---:|---:|---:|
+| Baseline (`lag_168`) | 16.406 | 54.629 | 0.935 | 41.522 | 23.030 | 0.00 |
+| Ridge Regression | 12.955 | 40.525 | 0.964 | 30.802 | 17.352 | 0.70 |
+| Random Forest | **11.676** | 38.609 | **0.968** | 29.346 | **16.346** | 57.66 |
+| **HistGradientBoosting** | 12.309 | **38.127** | **0.968** | **28.980** | 16.655 | 5.71 |
 
-## Key Concepts
-
-- **Study period:** January 2016 - December 2017
-- **Train/test split:** Train on Jan 2016 - June 2017, test on July - Dec 2017
-- **Fair comparison:** Energy use is divided by building floor area (sqm)
-- **Data warehouse:** Uses DuckDB for fast SQL queries on large datasets
-- **No future leakage:** Models only use information available at prediction time
-
-## Analysis Steps (in the notebook)
-
-1. Load raw data into DuckDB warehouse
-2. Explore the data (1,636 buildings, hourly readings, weather)
-3. Build dimensional data warehouse tables
-4. Group similar buildings with K-means clustering
-5. Analyze what affects energy use
-6. Find unusual energy consumption patterns
-7. Predict future energy use with Random Forest
-8. Evaluate results and make recommendations
-
-
+- **Selected best model (by CV(RMSE) %):** **HistGradientBoosting** — cuts error from **41.52%** (baseline) to **28.98%**, while training ~10× faster than Random Forest.
+- **By building type (HistGradientBoosting CV(RMSE) % vs. baseline):**
+  - Healthcare: **13.95%** (vs. 20.38%)
+  - Lodging/residential: **15.28%** (vs. 22.93%)
+  - Public services: **19.97%** (vs. 27.10%)
+  - Education: **20.02%** (vs. 25.10%)
+  - Office: **41.88%** (vs. 65.02%)
+  - Entertainment/public assembly: **45.14%** (vs. 59.39%)
