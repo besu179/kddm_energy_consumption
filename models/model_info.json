@@ -1,0 +1,45 @@
+{
+  "model_name": "HistGradientBoosting",
+  "target": "kwh",
+  "target_transform": "log1p (use np.clip(np.expm1(pred), 0, None) to get kWh)",
+  "numeric_features": [
+    "log_lag_24",
+    "log_lag_168",
+    "log_avg_week",
+    "log_sqm",
+    "temp",
+    "dew",
+    "wind",
+    "is_weekend"
+  ],
+  "categorical_features": [
+    "building_use",
+    "hour",
+    "day_of_week",
+    "month"
+  ],
+  "all_features": [
+    "log_lag_24",
+    "log_lag_168",
+    "log_avg_week",
+    "log_sqm",
+    "temp",
+    "dew",
+    "wind",
+    "is_weekend",
+    "building_use",
+    "hour",
+    "day_of_week",
+    "month"
+  ],
+  "train_end": "2017-07-01",
+  "sample_train_rows": 400000,
+  "seed": 42,
+  "test_metrics": {
+    "MAE": 12.309,
+    "RMSE": 38.127,
+    "R2": 0.968,
+    "CV_RMSE_%": 28.98,
+    "median_building_CV_RMSE_%": 16.655
+  }
+}

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Building Energy Forecast</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="header">
+    <div class="container header-inner">
+      <div>
+        <p class="eyebrow">BDG2 Electricity Forecasting</p>
+        <h1>Building Energy Forecast</h1>
+        <p class="subtitle">Estimate hourly electricity demand 24 hours ahead for building managers and energy planners.</p>
+      </div>
+      <div class="status-pill" id="status-pill">Loading model...</div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="metrics-strip" id="metrics-strip">
+      <div class="metric-card">
+        <span class="metric-label">Active Model</span>
+        <strong class="metric-value" id="m-name">—</strong>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label">Test CV(RMSE)</span>
+        <strong class="metric-value accent" id="m-cv">—</strong>
+        <span class="metric-hint" id="m-baseline">vs — baseline</span>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label">Test R²</span>
+        <strong class="metric-value" id="m-r2">—</strong>
+        <span class="metric-hint">July – Dec 2017</span>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label">Test MAE</span>
+        <strong class="metric-value" id="m-mae">—</strong>
+        <span class="metric-hint">Average kWh error</span>
+      </div>
+    </section>
+
+    <section class="workspace">
+      <form class="card form-card" id="predict-form">
+        <div class="card-head">
+          <h2>Building &amp; Weather Inputs</h2>
+          <div class="preset-row">
+            <button type="button" class="chip" data-preset="office">Office peak</button>
+            <button type="button" class="chip" data-preset="healthcare">Hospital</button>
+            <button type="button" class="chip" data-preset="education">School day</button>
+          </div>
+        </div>
+
+        <div class="group-title">Building profile</div>
+        <div class="grid-2">
+          <label>
+            Building type
+            <select id="building_use" name="building_use" required>
+              <option value="Office">Office</option>
+              <option value="Education">Education</option>
+              <option value="Healthcare">Healthcare</option>
+              <option value="Lodging/residential">Lodging/residential</option>
+              <option value="Public services">Public services</option>
+              <option value="Entertainment/public assembly">Entertainment/public assembly</option>
+            </select>
+          </label>
+          <label>
+            Floor area (m²)
+            <input type="number" id="sqm" name="sqm" min="1" step="10" value="5000" required />
+          </label>
+        </div>
+
+        <div class="group-title">Recent electricity use (at least 24h old)</div>
+        <div class="grid-3">
+          <label>
+            Same hour yesterday (kWh)
+            <input type="number" id="lag_24" name="lag_24" min="0" step="0.1" value="120" required />
+          </label>
+          <label>
+            Same hour last week (kWh)
+            <input type="number" id="lag_168" name="lag_168" min="0" step="0.1" value="115" required />
+          </label>
+          <label>
+            Past week average (kWh)
+            <input type="number" id="avg_week" name="avg_week" min="0" step="0.1" value="110" required />
+          </label>
+        </div>
+
+        <div class="group-title">Expected weather</div>
+        <div class="grid-3">
+          <label>
+            Air temperature (°C)
+            <input type="number" id="temp" name="temp" min="-50" max="60" step="0.1" value="24" required />
+          </label>
+          <label>
+            Dew point (°C)
+            <input type="number" id="dew" name="dew" min="-60" max="45" step="0.1" value="15" required />
+          </label>
+          <label>
+            Wind speed (m/s)
+            <input type="number" id="wind" name="wind" min="0" max="50" step="0.1" value="3.2" required />
+          </label>
+        </div>
+
+        <div class="group-title">Target time</div>
+        <div class="grid-3">
+          <label>
+            Hour of day (0–23)
+            <input type="number" id="hour" name="hour" min="0" max="23" step="1" value="14" required />
+          </label>
+          <label>
+            Day of week
+            <select id="day_of_week" name="day_of_week" required>
+              <option value="1">Monday</option>
+              <option value="2" selected>Tuesday</option>
+              <option value="3">Wednesday</option>
+              <option value="4">Thursday</option>
+              <option value="5">Friday</option>
+              <option value="6">Saturday</option>
+              <option value="0">Sunday</option>
+            </select>
+          </label>
+          <label>
+            Month
+            <select id="month" name="month" required>
+              <option value="1">January</option>
+              <option value="2">February</option>
+              <option value="3">March</option>
+              <option value="4">April</option>
+              <option value="5">May</option>
+              <option value="6">June</option>
+              <option value="7" selected>July</option>
+              <option value="8">August</option>
+              <option value="9">September</option>
+              <option value="10">October</option>
+              <option value="11">November</option>
+              <option value="12">December</option>
+            </select>
+          </label>
+        </div>
+
+        <button type="submit" class="btn-primary" id="predict-btn">Forecast 24h Ahead</button>
+        <p class="error-msg" id="error-msg" hidden></p>
+      </form>
+
+      <aside class="side-stack">
+        <div class="card result-card">
+          <span class="result-label">Predicted electricity use</span>
+          <div class="result-main">
+            <span id="pred-kwh">—</span>
+            <span class="result-unit">kWh</span>
+          </div>
+          <p class="result-sub" id="pred-meta">Click "Forecast 24h Ahead" to run the model.</p>
+
+          <div class="delta-grid">
+            <div class="delta-box">
+              <span>vs. Yesterday</span>
+              <strong id="delta-yest">—</strong>
+            </div>
+            <div class="delta-box">
+              <span>vs. Last Week</span>
+              <strong id="delta-week">—</strong>
+            </div>
+            <div class="delta-box">
+              <span>Intensity</span>
+              <strong id="delta-int">—</strong>
+            </div>
+          </div>
+
+          <div class="reliability-box" id="reliability-box" hidden>
+            <strong id="rel-title">—</strong>
+            <p id="rel-text">—</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Accuracy by Building Type</h3>
+          <p class="small-note">Held-out test set (July – December 2017). Lower CV(RMSE) % is better.</p>
+          <table class="bench-table">
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th class="num">Model</th>
+                <th class="num">Baseline</th>
+              </tr>
+            </thead>
+            <tbody id="bench-body"></tbody>
+          </table>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <footer class="footer container">
+    Built from the BDG2 electricity dataset (2016–2017). Recorded weather stands in for weather forecasts during model training.
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
